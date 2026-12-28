@@ -1,0 +1,11 @@
+{
+    "file_format_version": "1.2.0",
+    "layer": {
+        "name": "VK_LAYER_PULSEHUD_capture",
+        "type": "GLOBAL",
+        "library_path": "./$<TARGET_FILE_NAME:PulseHUDLayer>",
+        "api_version": "1.4.0",
+        "implementation_version": "1",
+        "description": "PulseHUD Vulkan presentation timestamps"
+    }
+}

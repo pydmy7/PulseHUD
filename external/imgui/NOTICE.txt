@@ -1,0 +1,4 @@
+Dear ImGui v1.93.1, https://github.com/ocornut/imgui
+Embedded ProggyClean font: Copyright (c) 2004, 2005 Tristan Grimmer
+Embedded ProggyForever font: Copyright (c) 2026 Disco Hello, Copyright (c) 2019,2023 Tristan Grimmer
+See LICENSE.txt for the MIT license.

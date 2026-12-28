@@ -1,0 +1,5 @@
+add_executable(SessionTests src/SessionTests.cpp)
+target_link_libraries(SessionTests PRIVATE PulseCore)
+generatePath(SessionTests)
+add_test(NAME Session COMMAND SessionTests)
+set_tests_properties(Session PROPERTIES TIMEOUT 15)

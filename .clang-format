@@ -1,0 +1,9 @@
+---
+Standard: Latest
+IndentWidth: 4
+ColumnLimit: 110
+PointerAlignment: Left
+SortIncludes: Never
+AllowShortIfStatementsOnASingleLine: WithoutElse
+SpacesBeforeTrailingComments: 2
+...

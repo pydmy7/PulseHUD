@@ -1,0 +1,35 @@
+#pragma code_page(65001)
+#include <winres.h>
+#include "config/config.h"
+
+101 ICON "assets/fps.ico"
+102 RCDATA "external/PresentMon/LICENSE.txt"
+103 RCDATA "external/PresentMon/NOTICE.txt"
+104 RCDATA "external/imgui/LICENSE.txt"
+105 RCDATA "external/imgui/NOTICE.txt"
+106 RCDATA "external/volk/LICENSE.txt"
+
+1 VERSIONINFO
+ FILEVERSION PULSEHUD_FILE_VERSION
+ PRODUCTVERSION PULSEHUD_FILE_VERSION
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "PulseHUD"
+            VALUE "FileVersion", PULSEHUD_VERSION
+            VALUE "InternalName", "PulseHUD"
+            VALUE "OriginalFilename", "PulseHUD.exe"
+            VALUE "ProductName", "PulseHUD"
+            VALUE "ProductVersion", PULSEHUD_VERSION
+            VALUE "Comments", "Includes PresentMon (MIT), Copyright 2017-2024 Intel Corporation and 2025 NVIDIA Corporation and affiliates."
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

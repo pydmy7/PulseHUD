@@ -1,0 +1,13 @@
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/W4>")
+else()
+    # Vulkan structs use sType followed by value-initialized optional fields.
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic;-Wno-missing-field-initializers>")
+endif()
+add_subdirectory(PulseCore)
+if(WIN32)
+    add_subdirectory(PresentMonCapture)
+else()
+    add_subdirectory(PulseHUDLayer)
+endif()
+add_subdirectory(PulseHUD)

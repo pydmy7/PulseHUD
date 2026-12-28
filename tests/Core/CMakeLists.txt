@@ -1,0 +1,6 @@
+add_executable(CoreTests src/CoreTests.cpp)
+target_link_libraries(CoreTests PRIVATE PulseCore)
+add_test(NAME FrameRate COMMAND CoreTests)
+add_test(NAME RenderHud COMMAND CoreTests --render)
+set_tests_properties(RenderHud PROPERTIES SKIP_RETURN_CODE 77)
+generatePath(CoreTests)

@@ -1,0 +1,16 @@
+PresentMon
+https://github.com/GameTechDev/PresentMon
+
+Copyright (C) 2017-2024 Intel Corporation
+Copyright (C) 2025 Intel Corporation
+Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved
+
+The PresentData library and supporting files in IntelPresentMon/CommonUtilities
+come from v2.3.1 (717c5bf14e80a4a06b70cd16415ae8d40a7ce201).
+The optional shared-service interface is IntelPresentMon/PresentMonAPI2/
+PresentMonAPI.h from v2.5.1 (3e06c7dcb922e411bae38503b51ab501be61c37f).
+See LICENSE.txt for the MIT license. The license and this notice are embedded
+in PulseHUD.exe as RCDATA resources 102 and 103.
+
+Local compatibility edits for clang++ qualify the Keyword enum in the generated
+ETW headers and match the case of the ETW include directory in GpuTrace.hpp.

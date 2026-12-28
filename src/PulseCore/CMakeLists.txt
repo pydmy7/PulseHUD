@@ -1,0 +1,8 @@
+set(target PulseCore)
+add_library(${target} STATIC Hud.cpp Hud.h FrameRate.h)
+target_include_directories(${target} PUBLIC . PRIVATE "${PROJECT_BINARY_DIR}")
+target_link_libraries(${target} PRIVATE imgui PUBLIC Threads::Threads)
+if(UNIX)
+    target_sources(${target} PRIVATE Session.cpp Session.h FrameSender.h)
+    install(FILES FrameSender.h DESTINATION include)
+endif()

@@ -1,0 +1,6 @@
+add_subdirectory(Core)
+if(WIN32)
+    add_subdirectory(Windows)
+else()
+    add_subdirectory(Session)
+endif()
