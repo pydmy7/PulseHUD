@@ -27,9 +27,10 @@ class LocalCapture final : public Capture {
         ProcessIdToSessionId(GetCurrentProcessId(), &desktopSession);
         const auto name = L"PulseHUD.528B4210-61F6-4BC1-B1C7-95173E00741B." + std::to_wstring(desktopSession);
         consumer.mFilteredProcessIds = true;
-        // Count application presentations without waiting for the compositor to
-        // display them. Hidden or covered windows may never reach scan-out.
+        // Count submissions without waiting for the compositor. Some APIs
+        // only report a kernel flip, with no runtime Present or history token.
         consumer.mTrackDisplay = false;
+        consumer.mTrackLegacyFlips = true;
         LARGE_INTEGER freq{};
         QueryPerformanceFrequency(&freq);
         consumer.mDeferralTimeLimit = freq.QuadPart / 2;
@@ -90,7 +91,11 @@ class LocalCapture final : public Capture {
         consumer.DequeuePresentEvents(events);
         for (const auto& event : events) {
             if (event->ProcessId == pid && !event->IsLost && !event->PresentFailed) {
-                rate.add(event->SwapChainAddress, event->PresentStartTime);
+                // Kernel-only flips carry no swap chain address. Keep them
+                // separate from windowed PresentHistory events with address 0.
+                const bool flip = event->Runtime == Runtime::Other &&
+                                  event->PresentMode == PresentMode::Hardware_Legacy_Flip;
+                rate.add(flip ? UINT64_MAX : event->SwapChainAddress, event->PresentStartTime);
             }
         }
         return true;

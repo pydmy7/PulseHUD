@@ -22,21 +22,26 @@ int fail(const char* what) {
     return 1;
 }
 
-int replay(const wchar_t* file) {
-    // PresentMon v2.3.1 Tests/Gold/test_case_0.etl, Presenter.exe.
+int replay(const wchar_t* file, DWORD pid, uint64_t first, uint64_t last, unsigned frames) {
     DWORD error = 0;
     auto source = openLocalCapture(error, file);
     if (!source) return fail("open recorded ETW events");
-    // Gold/test_case_0.csv lists 18 presentations of a single swap chain for
-    // PID 10792. Use its first and last TimeInQPC values as an independent reference.
     constexpr uint64_t frequency = 10'000'000;
-    constexpr uint64_t first = 2'077'944'157, last = 2'080'513'157;
-    constexpr auto expected = static_cast<int>(17.0 * frequency / (last - first) + 0.5);
+    const auto expected = std::lround((frames - 1.0) * frequency / (last - first));
     FrameRate rate(frequency);
-    if (!source->poll(10792, rate)) return fail("read recorded events");
+    if (!source->poll(pid, rate)) return fail("read recorded events");
     const int fps = rate.read(last);
-    std::printf("ETL replay: %d FPS\n", fps);
+    std::printf("ETL replay PID %lu: %d FPS (reference %ld)\n", pid, fps, expected);
     return fps == expected ? 0 : fail("recorded presentation rate");
+}
+
+int replay(const wchar_t* file) {
+    // PresentMon v2.3.1 Tests/Gold/test_case_0.csv, Presenter.exe (D3D9).
+    const int d3d9 = replay(file, 10792, 2'077'944'157, 2'080'513'157, 18);
+    // The ETL has 19 DxgKrnl Flip_Info submissions for this PID, including
+    // two at the end with no display completion in the reference CSV.
+    const int kernel = replay(file, 11112, 2'103'880'791, 2'106'899'405, 19);
+    return d3d9 || kernel;
 }
 
 int verify(const FrameSourceStats& stats, uint64_t frequency, const std::vector<Sample>& samples) {

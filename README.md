@@ -190,7 +190,7 @@ ctest --preset linux -C Release --output-on-failure
 
 ### macOS
 
-准备支持 Objective-C++26 的 Xcode 命令行工具、CMake、Ninja、Vulkan SDK 和 MoltenVK，并在终端中加载 Vulkan SDK 环境。
+准备支持 Objective-C++26 的 Xcode 命令行工具、CMake、Ninja、Vulkan SDK 和 MoltenVK，并在终端中加载 Vulkan SDK 环境。配置时会试编译 Cocoa 头文件。若 SDK 的旧头文件与 C++26 不兼容（例如 Xcode 16.4），只有 Cocoa 入口 `main.mm` 改用 Objective-C++23，其余 C++ 源码仍使用 C++26。
 
 ```sh
 cmake --preset macos
@@ -204,7 +204,7 @@ ctest --preset macos -C Release --output-on-failure
 
 `PresentationTarget` 在 Windows 上验证浏览器 GPU 进程识别、普通窗口回退、指定 PID 优先和 GPU 进程退出。使用本地 30 FPS 视频在 Chrome 和 Edge 验证了 GPU 进程选择与实时采集。
 
-`Options` 检查 Windows 参数解析和提权重启参数。`CaptureRecovery` 模拟共享服务持续失败、短暂故障、回退和本地重试。本地 ETW 按应用呈现时间统计，无需等待桌面合成完成。回放用例根据 [PresentMon v2.3.1 的参考数据](https://github.com/GameTechDev/PresentMon/blob/v2.3.1/Tests/Gold/test_case_0.csv) 中 PID 10792 的 18 个时间戳，预期为 66 FPS。
+`Options` 检查 Windows 参数解析和提权重启参数。`CaptureRecovery` 模拟共享服务持续失败、短暂故障、回退和本地重试。本地 ETW 按应用呈现时间统计，无需等待桌面合成完成。回放用例根据 [PresentMon v2.3.1 的参考数据](https://github.com/GameTechDev/PresentMon/blob/v2.3.1/Tests/Gold/test_case_0.csv) 中 PID 10792 的 18 个时间戳，预期为 66 FPS。另一个用例检查仅有内核翻转事件的 PID 11112，按 ETL 中 19 次 `Flip_Info` 提交计算，预期为 60 FPS。
 
 ### Windows 实时验证
 

@@ -5,30 +5,36 @@ if(NOT CMAKE_OBJCXX_COMPILER AND NOT DEFINED ENV{OBJCXX})
 endif()
 enable_language(OBJCXX)
 
-# Some CMake versions know the C++26 flag for AppleClang but lack the
-# corresponding Objective-C++ entry. Verify it before using it for .mm files.
-if(NOT CMAKE_OBJCXX26_STANDARD_COMPILE_OPTION)
-    include(CheckSourceCompiles)
-    block()
-        # Avoid inheriting the missing standard option during try_compile.
-        unset(CMAKE_CXX_STANDARD)
-        unset(CMAKE_OBJCXX_STANDARD)
-        set(CMAKE_REQUIRED_FLAGS "-std=c++26")
+# Xcode 16.4 includes arithmetic between distinct enums in ColorSyncDeprecated.h.
+# Probe the actual Cocoa headers. Only this translation unit may need C++23.
+include(CheckSourceCompiles)
+block(PROPAGATE cocoa_standard)
+    unset(CMAKE_CXX_STANDARD)
+    unset(CMAKE_OBJCXX_STANDARD)
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    foreach(standard IN ITEMS 26 23)
+        set(CMAKE_REQUIRED_FLAGS "-std=c++${standard} -fobjc-arc")
         check_source_compiles(OBJCXX "
-            static_assert(__cplusplus > 202302L);
+            #import <Cocoa/Cocoa.h>
             int main() { return 0; }
-        " PULSEHUD_HAS_OBJCXX26)
-    endblock()
-    if(NOT PULSEHUD_HAS_OBJCXX26)
-        message(FATAL_ERROR "PulseHUD needs clang++ with Objective-C++ support for -std=c++26.")
-    endif()
-    set(CMAKE_OBJCXX26_STANDARD_COMPILE_OPTION "-std=c++26")
+        " PULSEHUD_COCOA_OBJCXX${standard})
+        if(PULSEHUD_COCOA_OBJCXX${standard})
+            set(cocoa_standard "${standard}")
+            break()
+        endif()
+    endforeach()
+endblock()
+if(NOT cocoa_standard)
+    message(FATAL_ERROR "Cannot compile Cocoa headers with Objective-C++26 or Objective-C++23.")
 endif()
+message(STATUS "Using Objective-C++${cocoa_standard} for the Cocoa entry point")
+# Older CMake versions can lack the flag even when the compiler accepts it.
+set(CMAKE_OBJCXX${cocoa_standard}_STANDARD_COMPILE_OPTION "-std=c++${cocoa_standard}")
 
 set(target PulseHUD)
 add_executable(${target} main.mm)
 set_target_properties(${target} PROPERTIES
-    OBJCXX_STANDARD "${CMAKE_CXX_STANDARD}" OBJCXX_STANDARD_REQUIRED YES OBJCXX_EXTENSIONS NO)
+    OBJCXX_STANDARD "${cocoa_standard}" OBJCXX_STANDARD_REQUIRED YES OBJCXX_EXTENSIONS NO)
 target_compile_options(${target} PRIVATE -fobjc-arc)
 target_link_libraries(${target} PRIVATE PulseCore "-framework Cocoa")
 

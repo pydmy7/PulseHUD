@@ -822,6 +822,15 @@ void PMTraceConsumer::HandleDXGKEvent(EVENT_RECORD* pEventRecord)
         return;
     }
 
+    if (!mTrackDisplay && mTrackLegacyFlips && hdr.EventDescriptor.Id == Microsoft_Windows_DxgKrnl::Flip_Info::Id) {
+        // A DXGI/D3D9 Present already in progress is completed by its own Present_Stop.
+        auto p = HandleDxgkFlip(hdr);
+        if (p && p->Runtime == Runtime::Other) {
+            CompletePresent(p);
+        }
+        return;
+    }
+
     if (mTrackDisplay) {
         switch (hdr.EventDescriptor.Id) {
         case Microsoft_Windows_DxgKrnl::Flip_Info::Id:

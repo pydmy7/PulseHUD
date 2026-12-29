@@ -14,3 +14,6 @@ in PulseHUD.exe as RCDATA resources 102 and 103.
 
 Local compatibility edits for clang++ qualify the Keyword enum in the generated
 ETW headers and match the case of the ETW include directory in GpuTrace.hpp.
+PulseHUD adds an opt-in mTrackLegacyFlips mode to PresentMonTraceConsumer
+and PresentMonTraceSession to observe kernel-only flip submissions when
+display completion tracking is disabled.

@@ -627,6 +627,9 @@ ULONG EnableProvidersListing(
     // above).
     provider.ClearFilter();
     provider.AddEvent<Microsoft_Windows_DxgKrnl::PresentHistory_Start>();
+    if (!pmConsumer->mTrackDisplay && pmConsumer->mTrackLegacyFlips) {
+        provider.AddEvent<Microsoft_Windows_DxgKrnl::Flip_Info>();
+    }
     if (pmConsumer->mTrackDisplay) {
         provider.AddEvent<Microsoft_Windows_DxgKrnl::Blit_Info>();
         provider.AddEvent<Microsoft_Windows_DxgKrnl::BlitCancel_Info>();

@@ -305,6 +305,7 @@ struct PMTraceConsumer
 
     // Whether the analysis should track...
     bool mTrackDisplay = true;         // ... presents to the display.
+    bool mTrackLegacyFlips = false;    // ... kernel flip submissions without display completion.
     bool mTrackGPU = false;            // ... GPU work.
     bool mTrackGPUVideo = false;       // ... GPU video work (separately from non-video GPU work).
     bool mTrackInput = false;          // ... keyboard/mouse latency.
