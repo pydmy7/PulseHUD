@@ -78,6 +78,24 @@ jobs:
         run: |
           cmake --preset macos -DVulkan_INCLUDE_DIR="$PWD/.tmp/Vulkan-Headers/include"
           cmake --build --preset macos --parallel
+      - name: Check Metal availability and exercise MoltenVK on GPU runners
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          output=./build/macos/PulseHUD/Release
+          device=$("$output/PulseHUD" --metal -- /usr/bin/xcrun swift -e \
+            'import Metal; print(MTLCreateSystemDefaultDevice()?.name ?? "unavailable")')
+          if [[ "$device" == unavailable ]]; then
+            echo "::notice::No Metal device on this runner. Skipping MoltenVK rendering."
+            exit 0
+          fi
+          echo "Metal device $device"
+          brew install vulkan-loader molten-vk
+          export DYLD_LIBRARY_PATH="$(brew --prefix vulkan-loader)/lib:$(brew --prefix molten-vk)/lib"
+          export VK_DRIVER_FILES="$(brew --prefix molten-vk)/etc/vulkan/icd.d/MoltenVK_icd.json"
+          "$output/CoreTests" --require-vulkan
+          "$output/PulseHUD" --native -- /usr/bin/true
       - name: Test
         run: ctest --preset ${{ matrix.preset }} --output-on-failure --no-tests=error
       - name: Package and verify
