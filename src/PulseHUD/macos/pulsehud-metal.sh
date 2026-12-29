@@ -24,6 +24,27 @@ case "$1" in
         ;;
 esac
 
+# macOS /bin/sh can return 1 for a failed exec. Match the native launcher's
+# exit codes for a missing command and for a path that cannot be executed.
+case "$1" in
+    */*)
+        if [ ! -e "$1" ]; then
+            echo "PulseHUD: no such file: $1" >&2
+            exit 127
+        fi
+        if [ ! -f "$1" ] || [ ! -x "$1" ]; then
+            echo "PulseHUD: cannot execute $1" >&2
+            exit 126
+        fi
+        ;;
+    *)
+        if ! command -v "$1" >/dev/null 2>&1; then
+            echo "PulseHUD: command not found: $1" >&2
+            exit 127
+        fi
+        ;;
+esac
+
 unset MTL_HUD_CONFIG_FILE MTL_HUD_POSITION_X MTL_HUD_POSITION_Y
 export MTL_HUD_ENABLED=1 MTL_HUD_ELEMENTS=fps MTL_HUD_ALIGNMENT=topright
 export MTL_HUD_DISABLE_MENU_BAR=1

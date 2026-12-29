@@ -25,6 +25,8 @@ expect_status() {
 expect_status 0 "$@" --help
 expect_status 2 "$@" --
 expect_status 127 "$@" -- /missing/pulsehud/test/program
+expect_status 127 "$@" -- pulsehud-nonexistent-test-program
+expect_status 126 "$@" -- /bin
 expect_status 126 "$@" -- "/missing/pulsehud/Test Game.app/"
 expect_status 23 "$@" -- /bin/sh "$0" --probe "one argument" "" --help
 
