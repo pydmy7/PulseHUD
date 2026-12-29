@@ -14,7 +14,12 @@ case "$1" in
     *.app|*.app/)
         app=${1%/}
         shift
-        name=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
+        plist="$app/Contents/Info.plist"
+        if [ ! -r "$plist" ] || ! name=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$plist") ||
+            [ -z "$name" ] || [ ! -f "$app/Contents/MacOS/$name" ]; then
+            echo "PulseHUD: cannot resolve executable for $app" >&2
+            exit 126
+        fi
         set -- "$app/Contents/MacOS/$name" "$@"
         ;;
 esac

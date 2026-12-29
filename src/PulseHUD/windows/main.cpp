@@ -1,6 +1,8 @@
 #include "Capture.h"
+#include "CaptureRecovery.h"
 #include "PresentationTarget.h"
 #include "Overlay.h"
+#include "Options.h"
 #include <objidl.h>
 #include <gdiplus.h>
 #include <shellapi.h>
@@ -26,30 +28,6 @@ enum class MenuItem : UINT_PTR { ShowFps = 1, ExitApp, MoveDown };
 using Handle = std::unique_ptr<void, decltype(&CloseHandle)>;
 using PopupMenu = std::unique_ptr<std::remove_pointer_t<HMENU>, decltype(&DestroyMenu)>;
 const bool chinese = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
-
-struct Options {
-    bool local = false;
-    bool gdi = false;
-    bool retry = false;
-    DWORD pinnedPid = 0;
-};
-
-Options parseOptions() {
-    Options options;
-    int count = 0;
-    auto args = CommandLineToArgvW(GetCommandLineW(), &count);
-    if (!args) return options;
-    for (int i = 1; i < count; ++i) {
-        if (!wcscmp(args[i], L"--elevated")) options.retry = true;
-        if (!wcscmp(args[i], L"--local")) options.local = true;
-        if (!wcscmp(args[i], L"--gdi")) options.gdi = true;
-        if (!wcscmp(args[i], L"--pid") && i + 1 < count) {
-            options.pinnedPid = wcstoul(args[++i], nullptr, 10);
-        }
-    }
-    LocalFree(args);
-    return options;
-}
 
 struct Overlay {
     std::unique_ptr<Hud> hud;
@@ -206,28 +184,14 @@ void sample(std::stop_token cancel, const Overlay& app, HANDLE stop, std::unique
     QueryPerformanceFrequency(&frequency);
     FrameRate rate(frequency.QuadPart);
     PresentationTarget source;
-    DWORD previous = 0;
+    CaptureRecovery recovery(std::move(capture), options.local);
     do {
         const auto target = GetForegroundWindow();
         DWORD pid = app.visible ? source.resolve(target, options.pinnedPid) : 0;
         if (pid == GetCurrentProcessId() || pid == processId(GetShellWindow())) pid = 0;
-        if (pid != previous) {
-            previous = pid;
-            rate.reset();
-        }
-        if (!capture->poll(pid, rate)) {
-            rate.reset();
-            capture.reset();
-            DWORD error = 0;
-            if (!options.local) capture = openSharedCapture();
-            if (!capture) {
-                options.local = true;
-                capture = openLocalCapture(error);
-            }
-            if (!capture) {
-                PostMessageW(app.window, captureLost, 0, 0);
-                return;
-            }
+        if (!recovery.poll(pid, rate, openSharedCapture, openLocalCapture)) {
+            PostMessageW(app.window, captureLost, 0, 0);
+            return;
         }
         QueryPerformanceCounter(&now);
         const int fps = pid ? rate.read(now.QuadPart) : 0;
@@ -274,14 +238,27 @@ int run(HINSTANCE instance, std::unique_ptr<Capture> capture, Options options) {
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE);
-    Handle mutex{CreateMutexW(nullptr, FALSE, L"Local\\PulseHUD.528B4210-61F6-4BC1-B1C7-95173E00741B"),
-                 CloseHandle};
+    int count = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!args) return 1;
+    const auto parsed = parseOptions({args + 1, static_cast<size_t>(count - 1)});
+    LocalFree(args);
+    if (!parsed) {
+        MessageBoxW(nullptr,
+                    chinese ? L"参数无效。--pid 只能指定一次，值必须为正整数。\n"
+                              L"用法：PulseHUD.exe [--pid PID] [--gdi] [--local]"
+                            : L"Invalid arguments. Specify --pid at most once with a positive integer.\n"
+                              L"Usage: PulseHUD.exe [--pid PID] [--gdi] [--local]",
+                    title, MB_OK | MB_ICONERROR);
+        return 2;
+    }
+    Handle mutex{CreateMutexW(nullptr, FALSE, instanceMutex), CloseHandle};
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         if (auto window = FindWindowW(windowClass, nullptr)) PostMessageW(window, showMessage, 0, 0);
         return 0;
     }
 
-    auto options = parseOptions();
+    auto options = *parsed;
     auto capture = options.local || options.retry ? nullptr : openSharedCapture();
     options.local = !capture;
     DWORD error = 0;
@@ -296,8 +273,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             SHELLEXECUTEINFOW launch{sizeof(launch)};
             launch.lpVerb = L"runas";
             launch.lpFile = path;
-            const auto arguments =
-                L"--elevated --pid " + std::to_wstring(options.pinnedPid) + (options.gdi ? L" --gdi" : L"");
+            const auto arguments = options.elevationArguments();
             launch.lpParameters = arguments.c_str();
             launch.nShow = SW_SHOWNORMAL;
             if (ShellExecuteExW(&launch)) return 0;

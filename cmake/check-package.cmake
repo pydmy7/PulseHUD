@@ -1,0 +1,27 @@
+# Inspect the actual CPack archives, including the installed Vulkan layer and notices.
+set(required LICENSE README.md docs/platform-validation.md assets/preview.png
+    licenses/volk/LICENSE.txt licenses/imgui/LICENSE.txt licenses/imgui/NOTICE.txt)
+if(CPACK_SYSTEM_NAME MATCHES "^Windows-")
+    list(APPEND required PulseHUD.exe licenses/PresentMon/LICENSE.txt licenses/PresentMon/NOTICE.txt)
+else()
+    list(APPEND required PulseHUD include/FrameSender.h VkLayer_PulseHUD.json)
+    if(CPACK_SYSTEM_NAME MATCHES "^Darwin-")
+        list(APPEND required libPulseHUDLayer.dylib include/MetalCapture.h pulsehud-metal.sh)
+    else()
+        list(APPEND required libPulseHUDLayer.so)
+    endif()
+endif()
+
+foreach(archive IN LISTS CPACK_PACKAGE_FILES)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E tar tf "${archive}"
+        OUTPUT_VARIABLE contents COMMAND_ERROR_IS_FATAL ANY)
+    string(REPLACE "\r\n" "\n" contents "${contents}")
+    string(REPLACE "\n" ";" entries "${contents}")
+    foreach(file IN LISTS required)
+        list(FIND entries "${CPACK_PACKAGE_FILE_NAME}/${file}" index)
+        if(index EQUAL -1)
+            message(FATAL_ERROR "${archive} is missing ${file}")
+        endif()
+    endforeach()
+    message(STATUS "Verified contents of ${archive}")
+endforeach()

@@ -27,6 +27,9 @@ class LocalCapture final : public Capture {
         ProcessIdToSessionId(GetCurrentProcessId(), &desktopSession);
         const auto name = L"PulseHUD.528B4210-61F6-4BC1-B1C7-95173E00741B." + std::to_wstring(desktopSession);
         consumer.mFilteredProcessIds = true;
+        // Count application presentations without waiting for the compositor to
+        // display them. Hidden or covered windows may never reach scan-out.
+        consumer.mTrackDisplay = false;
         LARGE_INTEGER freq{};
         QueryPerformanceFrequency(&freq);
         consumer.mDeferralTimeLimit = freq.QuadPart / 2;
@@ -72,7 +75,9 @@ class LocalCapture final : public Capture {
                 } props{};
                 props.Wnode.BufferSize = sizeof(props);
                 props.LoggerNameOffset = sizeof(EVENT_TRACE_PROPERTIES);
-                ControlTraceW(session.mSessionHandle, nullptr, &props, EVENT_TRACE_CONTROL_FLUSH);
+                const auto status =
+                    ControlTraceW(session.mSessionHandle, nullptr, &props, EVENT_TRACE_CONTROL_FLUSH);
+                if (status == ERROR_WMI_INSTANCE_NOT_FOUND || status == ERROR_INVALID_HANDLE) return false;
             }
         } else {
             auto trace = session.mTraceHandle;

@@ -1,4 +1,4 @@
-#include "Capture.h"
+#include "CaptureRecovery.h"
 #include "PresentMonAPI.h"
 #include <windows.h>
 #include <bit>
@@ -10,7 +10,19 @@
 
 #pragma comment(lib, "advapi32.lib")
 
+bool captureTargetExited(uint32_t pid) {
+    const auto process = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    if (!process) return GetLastError() == ERROR_INVALID_PARAMETER;
+    const auto result = WaitForSingleObject(process, 0);
+    CloseHandle(process);
+    return result == WAIT_OBJECT_0;
+}
+
 namespace {
+
+bool missingTarget(PM_STATUS status, uint32_t pid) {
+    return status == PM_STATUS_INVALID_PID || (status == PM_STATUS_FAILURE && captureTargetExited(pid));
+}
 
 HMODULE loadMiddleware() {
     // Trust the machine-wide installation only. Never search the current
@@ -42,7 +54,6 @@ class SharedCapture final : public Capture {
     decltype(&pmStartTrackingProcess) start = nullptr;
     decltype(&pmStopTrackingProcess) stop = nullptr;
     decltype(&pmConsumeFrames) consume = nullptr;
-    decltype(&pmSetEtwFlushPeriod) setFlush = nullptr;
 
     template <class T>
         requires std::is_function_v<std::remove_pointer_t<T>>
@@ -63,6 +74,7 @@ class SharedCapture final : public Capture {
         decltype(&pmGetApiVersion) getVersion{};
         decltype(&pmOpenSession) openSession{};
         decltype(&pmRegisterFrameQuery) registerQuery{};
+        decltype(&pmSetEtwFlushPeriod) setFlush{};
         if (!module || !bind(getVersion, "pmGetApiVersion") || !bind(openSession, "pmOpenSession") ||
             !bind(closeSession, "pmCloseSession") || !bind(registerQuery, "pmRegisterFrameQuery") ||
             !bind(freeQuery, "pmFreeFrameQuery") || !bind(start, "pmStartTrackingProcess") ||
@@ -93,16 +105,12 @@ class SharedCapture final : public Capture {
         if (processId != tracked) {
             if (tracked) {
                 const auto status = stop(session, tracked);
-                if (status != PM_STATUS_SUCCESS && status != PM_STATUS_INVALID_PID) return false;
+                if (status != PM_STATUS_SUCCESS && !missingTarget(status, tracked)) return false;
                 tracked = 0;
             }
             if (!processId) return true;
             const auto status = start(session, processId);
-            // A process may exit between the foreground check and tracking.
-            // Some middleware versions report this as a generic failure.
-            if (status == PM_STATUS_INVALID_PID) return true;
-            if (status == PM_STATUS_FAILURE) return setFlush(session, 100) == PM_STATUS_SUCCESS;
-            if (status != PM_STATUS_SUCCESS) return false;
+            if (status != PM_STATUS_SUCCESS) return missingTarget(status, processId);
             tracked = processId;
         }
         if (!tracked) return true;
@@ -112,7 +120,7 @@ class SharedCapture final : public Capture {
         for (int batch = 0; batch < 8; ++batch) {
             uint32_t count = static_cast<uint32_t>(std::size(frames));
             const auto status = consume(query, tracked, reinterpret_cast<uint8_t*>(frames), &count);
-            if (status == PM_STATUS_INVALID_PID) {
+            if (missingTarget(status, tracked)) {
                 stop(session, std::exchange(tracked, 0));
                 return true;
             }

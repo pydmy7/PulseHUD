@@ -30,9 +30,9 @@ PulseHUD 在屏幕右上角显示一行白色的 **FPS 60**。窗口背景透明
 .\PulseHUD.exe --local
 ```
 
-`--pid` 指定游戏进程，切换窗口后仍然采集该进程。`--gdi` 强制使用 GDI+ 绘制。`--local` 跳过共享服务，直接使用内置 ETW 采集器。各选项可以组合，更改参数前先退出已有实例。
+`--pid` 指定游戏进程，切换窗口后仍然采集该进程。PID 必须为 1 至 4294967295 的十进制整数。缺值、重复指定 PID 或未知参数都会提示用法并以退出码 2 结束。`--gdi` 强制使用 GDI+ 绘制。`--local` 跳过共享服务，直接使用内置 ETW 采集器。各选项可以组合，更改参数前先退出已有实例。
 
-默认先尝试已安装、版本兼容的 [PresentMon](https://github.com/GameTechDev/PresentMon) 共享服务。没有可用服务时自动使用内置的 PresentData。只有 Windows 拒绝启动本地 ETW 会话时，程序才会尝试请求管理员权限。
+默认先尝试已安装、版本兼容的 [PresentMon](https://github.com/GameTechDev/PresentMon) 共享服务。服务不可用、重连失败或连续三次采集失败时，自动切换到内置 PresentData。目标正常退出或暂时没有新帧时可继续显示 `N/A`。启动时若 Windows 拒绝本地 ETW 会话，程序会尝试请求管理员权限。运行中若无法恢复采集，程序会提示重启。
 
 ### Linux 和 macOS
 
@@ -204,4 +204,29 @@ ctest --preset macos -C Release --output-on-failure
 
 `PresentationTarget` 在 Windows 上验证浏览器 GPU 进程识别、普通窗口回退、指定 PID 优先和 GPU 进程退出。使用本地 30 FPS 视频在 Chrome 和 Edge 验证了 GPU 进程选择与实时采集。
 
-已在 Windows x64、x86 和 WSL Ubuntu 24.04 构建测试。Windows 实时采集验证使用共享服务，内置 ETW 通过录制文件回放验证。Linux 的图形验证使用 WSLg 和 Vulkan 示例程序。macOS 尚未编译或实机验证。
+`Options` 检查 Windows 参数解析和提权重启参数。`CaptureRecovery` 模拟共享服务持续失败、短暂故障、回退和本地重试。本地 ETW 按应用呈现时间统计，无需等待桌面合成完成。回放用例根据 [PresentMon v2.3.1 的参考数据](https://github.com/GameTechDev/PresentMon/blob/v2.3.1/Tests/Gold/test_case_0.csv) 中 PID 10792 的 18 个时间戳，预期为 66 FPS。
+
+### Windows 实时验证
+
+在有 D3D11 设备的 Windows 桌面上退出已有 PulseHUD，使用以下命令。将预设换成 `clang-x86` 即可验证 32 位版本，并将开发环境参数改为 `-Arch x86`。
+
+```powershell
+./scripts/launch-vsdev.ps1 -Arch x64
+cmake --preset ninja-multi-config-clang -DPULSEHUD_TEST_LIVE=ON
+cmake --build --preset ninja-multi-config-clang
+ctest --preset ninja-multi-config-clang -L live -V
+```
+
+四项测试分别用本地 ETW 和共享服务跟踪 30、60 FPS 的 D3D11 程序。测试独立记录成功的 Present 调用次数和时间。稳定期至少采集 5 个读数，至少 75% 的读数须为正且误差不超过 2 FPS 或实测值的 10%（取较大者）。停止呈现 1.5 秒后应恢复为 `N/A`。缺少共享服务、ETW 权限或可用设备时会明确标记跳过。使用 `-DPULSEHUD_TEST_LIVE=OFF` 重新配置可关闭实时测试。
+
+已在 Windows x64、x86 验证本地 ETW 实时采集和录制回放。在 WSL Ubuntu 上验证了 Linux 构建和 Xvfb 下的 Vulkan 浮层。原生 Linux 桌面与 Mac 的显示效果需要在相应设备上检查，步骤见[平台验证清单](docs/platform-validation.md)。
+
+## 构建和发行包
+
+GitHub Actions 在分支推送、拉取请求和手动运行时构建 Windows x64、Windows x86、Linux x86_64 和 macOS arm64。Windows 使用固定版本和校验值的 ETL 样本。Linux 使用 Mesa、Xvfb 和 `vkcube` 检查浮层是否持续显示正帧率。macOS 测试 Metal 的两个启动入口。自动测试无法覆盖的桌面行为见平台验证清单。
+
+每个构建任务都会用 CPack 生成可直接解压的 ZIP 或 tar.gz 包，核对程序、资源、平台依赖和许可，并附上 SHA-256 校验文件。推送与 CMake 版本相符的标签（例如 `v1.1.0`）后，四个平台均成功并通过校验才会生成 GitHub Release 草稿，公开发布需另行确认。
+
+## 许可
+
+PulseHUD 使用 [MIT 许可](LICENSE)。随附的第三方组件保留各自的许可和声明，详见源码中的 `external/` 和发行包中的 `licenses/`。
