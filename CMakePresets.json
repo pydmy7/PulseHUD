@@ -35,7 +35,6 @@
         {
             "name": "macos",
             "inherits": "base",
-            "cacheVariables": { "CMAKE_OBJCXX_COMPILER": "clang++" },
             "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
         }
     ],

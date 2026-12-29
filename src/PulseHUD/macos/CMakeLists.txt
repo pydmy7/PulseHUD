@@ -1,3 +1,8 @@
+# Reuse CMake's resolved compiler path. A bare clang++ in the preset can
+# survive Objective-C++ detection without being resolved to an executable.
+if(NOT CMAKE_OBJCXX_COMPILER AND NOT DEFINED ENV{OBJCXX})
+    set(CMAKE_OBJCXX_COMPILER "${CMAKE_CXX_COMPILER}")
+endif()
 enable_language(OBJCXX)
 
 # Some CMake versions know the C++26 flag for AppleClang but lack the

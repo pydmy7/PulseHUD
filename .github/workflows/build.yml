@@ -55,6 +55,11 @@ jobs:
               throw 'Unexpected PresentMon trace checksum'
           }
           ./scripts/launch-vsdev.ps1 -Arch ${{ matrix.arch }}
+          # Use the LLVM toolchain shipped with the selected MSVC headers.
+          # The standalone clang++ on the hosted runner can be several versions older.
+          $llvm = Join-Path $env:VCINSTALLDIR 'Tools/Llvm/x64/bin'
+          $env:Path = "$llvm;$env:Path"
+          clang++ --version
           cmake --preset ${{ matrix.preset }} "-DVulkan_INCLUDE_DIR=$PWD/.tmp/Vulkan-Headers/include" "-DPRESENTMON_TEST_ETL=$trace"
           if ($LASTEXITCODE) { throw 'Configuration failed' }
           cmake --build --preset ${{ matrix.preset }} --parallel
